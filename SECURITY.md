@@ -100,6 +100,47 @@ dependency, its next major bump is the moment to look.
 Dismissals are reversible. If either of these becomes reachable or fixable,
 reopen the alert rather than tracking it only here.
 
+## Advisories fixed after 1.0.2
+
+1.0.2 shipped three Rust crates that later had advisories: cookie 0.18.1, url
+2.5.8 and quinn-udp 0.5.15. #87 moved all three to fixed versions on main, and
+they ship with the next release. None was a reason to cut one early: each was
+checked against the 1.0.2 build, and none is exploitable there in a way this
+policy counts. The reasoning is kept here for the next "is 1.0.2 affected?".
+
+**`quinn-udp`, RUSTSEC-2026-0538: receive loop can spin after a truncated
+datagram.** *Not compiled in.* It is in `Cargo.lock` only as part of reqwest's
+optional HTTP/3 stack (`quinn-udp` ← `quinn` ← `reqwest`), and the resolved
+reqwest features do not include `http3`. `cargo tree -e normal -i quinn-udp
+--target <triple>` finds nothing for the macOS, Windows or Linux target.
+
+*Re-check when:* anything enables reqwest's `http3` feature.
+
+**`cookie`, GHSA-8wcq-xq25-7fhm / RUSTSEC-2026-0594: private cookie nonces can
+repeat in processes that fork.** *Compiled in, but not the vulnerable code.*
+cookie arrives through reqwest's cookie store under tauri-plugin-http. The flaw
+is in private (encrypted) cookie jars, which exist only behind cookie's `private`
+feature; `cargo tree -e features -i cookie` shows no `private`, only `default`
+and the percent-encoding ones. PaperOtter never forks, either.
+
+*Re-check when:* anything in the tree enables cookie's `private` feature.
+
+**`url`, RUSTSEC-2026-0592: stack overflow in `Url::origin()` on nested `blob:`
+URLs.** *Compiled in; settled by impact, not by reachability.* PaperOtter's own
+Rust never calls `origin()`, and the HTTP plugin may fetch only the two
+allow-listed URLs above. Tauri and wry were not traced and may call it on URLs
+the webview navigates to, which is the one way a crafted document link could
+reach it. If it does, the stack overflow aborts the process: a crash, with no
+memory corruption, which is the denial of service excluded under "What is not
+in scope".
+
+*Re-check when:* the app starts parsing URLs from documents or the network in
+Rust, or the HTTP allow-list widens.
+
+**Dev tooling: glob, minimatch, cross-spawn, ws (December 2026).** None is in
+the shipped bundle; `npm audit --omit=dev` reported nothing throughout. Fixed in
+#87 and #88 for the people and CI runners that use the tooling.
+
 ## Supported versions
 
 Only the most recent release. PaperOtter is pre-1.0 in practice; older betas do
