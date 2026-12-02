@@ -46,8 +46,11 @@ no telemetry, so the interesting surface is narrower than for a web app:
 ## Standing dependency advisories
 
 `npm audit --omit=dev` runs on every pull request and currently reports nothing.
-The full `npm audit`, dev and test tooling included, has also reported nothing
-since 2026-11-07. Where a dev tool pins a vulnerable transitive package, the fix
+The full `npm audit`, dev and test tooling included, reports nothing as of
+2026-12-02. CI does not run it, so a dev-only advisory surfaces through a
+Dependabot alert or a local `npm audit`, not a red check; December 2026 brought
+four (glob, minimatch, cross-spawn, ws), each a lockfile-only update within the
+ranges already requested. Where a dev tool pins a vulnerable transitive package, the fix
 is a `package.json` override scoped to that one consumer (glob under
 `@wdio/config`, minimatch under typescript-eslint and readdir-glob), so packages
 that never had the bug are not forced onto a new major.
