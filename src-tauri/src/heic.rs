@@ -192,7 +192,7 @@ mod imp {
     /// straight alpha. Photos are opaque so this is usually a no-op, but a HEIC
     /// with transparency would otherwise darken towards black at its soft edges.
     fn un_premultiply(buffer: &mut [u8]) {
-        for px in buffer.chunks_exact_mut(4) {
+        for px in buffer.as_chunks_mut::<4>().0 {
             let a = px[3];
             if a == 0 || a == 255 {
                 continue;

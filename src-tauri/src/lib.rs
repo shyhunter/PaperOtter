@@ -1503,7 +1503,7 @@ async fn convert_html_to_pdf_macos(
             let block = block2::RcBlock::new(
                 move |data: *mut objc2_foundation::NSData, error: *mut objc2_foundation::NSError| {
                     let result = if !error.is_null() {
-                        Err(format!("Page export failed: {}", &*error))
+                        Err(format!("Page export failed: {}", *error))
                     } else if !data.is_null() {
                         Ok((*data).to_vec())
                     } else {
