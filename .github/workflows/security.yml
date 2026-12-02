@@ -101,6 +101,34 @@ jobs:
           echo "::error::npm audit endpoint unreachable after 3 attempts. This is a registry outage, not a finding. Dependabot alerts remain the standing control; re-run this job once registry.npmjs.org answers."
           exit 1
 
+      # The step above sees production dependencies only, by design: dev tooling
+      # is not shipped, so its advisories must not block a merge. But nothing else
+      # in CI read them. On 2026-12-01 cross-spawn (critical) and ws (high) landed
+      # in dev tooling and main stayed green until a local `npm audit` found them.
+      # This step reports every advisory in the full tree as a warning annotation
+      # and never fails. continue-on-error as well, because this job is a required
+      # check and a bug here must not wedge every PR.
+      #
+      # Advisory titles come from the registry and go into workflow commands, so
+      # they are escaped the way GitHub specifies (%, CR, LF) and cannot start a
+      # command of their own.
+      - name: npm audit (full tree incl. dev; warns, never fails)
+        continue-on-error: true
+        run: |
+          npm audit --json > audit-full.json 2>/dev/null || true
+          if ! jq -e '.metadata.vulnerabilities' audit-full.json >/dev/null 2>&1; then
+            echo "::warning::Full npm audit got no answer from the registry; dev advisories were not checked this run."
+            exit 0
+          fi
+          echo "Full npm audit: $(jq -c '.metadata.vulnerabilities' audit-full.json)"
+          jq -r '
+            def esc: gsub("%"; "%25") | gsub("\r"; "%0D") | gsub("\n"; "%0A");
+            .vulnerabilities[]
+            | ([.via[] | objects | .title] | unique | join("; ")) as $t
+            | (if $t == "" then "via " + ([.via[] | strings] | join(", ")) else $t end) as $why
+            | "::warning title=npm audit: \(.name) (\(.severity))::\("\(.name) \(.range): \($why). Fix: npm update \(.name)" | esc)"
+          ' audit-full.json
+
       # npm audit reads GitHub's advisory database; cargo audit reads RustSec.
       # They are different databases and RustSec is routinely ahead for Rust
       # crates. On 2026-09-10 that gap hid two 7.5-severity quick-xml advisories
