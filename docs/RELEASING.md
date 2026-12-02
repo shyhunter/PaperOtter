@@ -32,8 +32,10 @@ already cost a release once.
 ## 2. Merge, then tag
 
 - **Open a PR into `main`.** The required checks are validate, rust-checks,
-  rust-integration, gitleaks and the dependency audit. Never bypass branch
-  protection with an admin merge.
+  rust-clippy-macos, rust-integration, gitleaks and the dependency audit.
+  rust-checks lints on Linux only, so rust-clippy-macos is the one that sees
+  `#[cfg(target_os = "macos")]` code. Never bypass branch protection with an
+  admin merge.
 - **After the merge, tag the merge commit and push the tag.**
   Pushing a `v*` tag is the only thing that starts `release.yml`:
   `git tag -a vx.y.z -m "PaperOtter x.y.z" && git push origin vx.y.z`
