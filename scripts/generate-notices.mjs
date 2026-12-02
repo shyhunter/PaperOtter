@@ -256,6 +256,21 @@ if (CHECK) {
 const crates = rustCrates();
 const packages = npmPackages();
 
+// The UI bundles over a hundred npm packages, so zero means the lookup broke,
+// not that there is nothing to list. It happens silently in two ways: no
+// node_modules, or a checkout path containing a UUID, which npm's output
+// redaction prints as `***`, so not one listed path exists. --check cannot see
+// either: it compares lockfile hashes, and those still match.
+if (packages.length === 0) {
+  console.error(
+    'Found 0 npm packages, so NOTICES.txt was not written.\n' +
+      '  Run `npm ci` first. If node_modules is present, check `npm ls --omit=dev --parseable`:\n' +
+      '  a `***` in its paths means npm redacted a UUID in the checkout path; clone to a\n' +
+      '  path without one.',
+  );
+  process.exit(1);
+}
+
 const missing = [...crates, ...packages].filter((e) => !e.spdx);
 
 const header = `PaperOtter third-party notices
