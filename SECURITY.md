@@ -47,14 +47,17 @@ no telemetry, so the interesting surface is narrower than for a web app:
 
 `npm audit --omit=dev` runs on every pull request and currently reports nothing.
 The full `npm audit`, dev and test tooling included, reports nothing as of
-2026-12-02. The Security workflow runs it on every PR and on main as a warning
+2026-12-22. The Security workflow runs it on every PR and on main as a warning
 step: each dev-only advisory shows as an annotation, never as a red check,
 because dev tooling is not shipped. December 2026 brought four (glob, minimatch,
 cross-spawn, ws), each a lockfile-only update within the ranges already
-requested. Where a dev tool pins a vulnerable transitive package, the fix
-is a `package.json` override scoped to that one consumer (glob under
-`@wdio/config`, minimatch under typescript-eslint and readdir-glob), so packages
-that never had the bug are not forced onto a new major.
+requested, then vite (#90) and parse5. Where a dev tool pins a vulnerable
+transitive package, the fix is a `package.json` override scoped to that one consumer (glob under
+`@wdio/config`, minimatch under typescript-eslint and readdir-glob, parse5 and
+its two adapters under cheerio), so packages that never had the bug are not
+forced onto a new major. cheerio reaches the test harness only through
+webdriverio's shadow-root `getHTML()`, which no PaperOtter test calls; that
+path renders byte-identical HTML on parse5 7.3.0 and 8.1.1.
 Per project rule P015, a high or critical advisory in a production dependency
 blocks a merge.
 
@@ -140,6 +143,23 @@ Rust, or the HTTP allow-list widens.
 **Dev tooling: glob, minimatch, cross-spawn, ws (December 2026).** None is in
 the shipped bundle; `npm audit --omit=dev` reported nothing throughout. Fixed in
 #87 and #88 for the people and CI runners that use the tooling.
+
+**`serde_json`, RUSTSEC-2026-0649/0650/0659 (1.0.2 ships 1.0.151).** *Compiled
+in; none is a reason for an early release.* #90 moved main to 1.0.157.
+
+- **0659** (bool map key, non-UTF-8 error message) needs a bool-keyed map
+  deserialized straight from JSON text. PaperOtter's Rust has no bool-keyed map,
+  and Tauri deserializes command arguments from a `Value`, which the advisory
+  excludes.
+- **0650** (stack overflow on deeply nested input) aborts the process: a crash,
+  the denial of service excluded under "What is not in scope".
+- **0649** (`RawValue` from a `Map` skips validation): `raw_value` is enabled by
+  tauri. No PaperOtter command takes a `RawValue`, and IPC payloads come only
+  from the app's own bundled script (`script-src 'self'`), so shaping one already
+  needs script execution in the webview. Tauri's plugins were not traced.
+
+*Re-check when:* a command starts taking `RawValue` or a bool-keyed map, or the
+CSP widens.
 
 ## Supported versions
 
