@@ -49,8 +49,8 @@ no telemetry, so the interesting surface is narrower than for a web app:
 The full `npm audit`, dev and test tooling included, reports nothing as of
 2026-12-28, after the domutils fix below. The Security workflow runs it on
 every PR and on main as a warning step: each dev-only advisory shows as an
-annotation, never as a red check, because dev tooling is not shipped. December 2026 brought four
-(glob, minimatch, cross-spawn, ws), each a lockfile-only update within the
+annotation, never as a red check, because dev tooling is not shipped.
+December 2026 brought four (glob, minimatch, cross-spawn, ws), each a lockfile-only update within the
 ranges already requested, then vite (#90) and parse5. Where a dev tool pins a vulnerable
 transitive package, the fix is a `package.json` override scoped to that one consumer (glob under
 `@wdio/config`, minimatch under typescript-eslint and readdir-glob, parse5 and
