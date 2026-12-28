@@ -151,8 +151,4 @@ jobs:
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           working-directory: src-tauri
-          # RUSTSEC-2026-0724 is TEMPORARY. zbus 5.19.1 (in Cargo.lock since #92)
-          # backports the fix, but RustSec still lists only >= 6.9.0 as patched.
-          # Remove it from this list once rustsec/advisory-db#3841 merges: from
-          # then on cargo audit accepts 5.19.1 and would catch a downgrade again.
-          ignore: RUSTSEC-2026-0105,RUSTSEC-2025-0057,RUSTSEC-2024-0436,RUSTSEC-2026-0724
+          ignore: RUSTSEC-2026-0105,RUSTSEC-2025-0057,RUSTSEC-2024-0436

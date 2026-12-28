@@ -219,11 +219,9 @@ short-lived session-bus connection to the file manager. Reaching it takes a
 process already on the user's session bus, and the effect is that "show in
 folder" fails: out of scope twice over. #92 moved main to 5.19.1, which
 backports the fix and adds `zcheapstr` (MIT, same maintainers, needed by
-zvariant 5.15). RustSec still lists only `>= 6.9.0` as patched, so
-`cargo audit` would flag 5.19.1 too. RUSTSEC-2026-0724 is therefore in the
-Security workflow's ignore list **temporarily**: remove it once
-rustsec/advisory-db#3841 lists 5.19.1 as patched, because while it is there
-the audit would not catch a downgrade back to a vulnerable zbus.
+zvariant 5.15). RustSec at first listed only `>= 6.9.0` as patched, so the
+ID was briefly in the Security workflow's ignore list; rustsec/advisory-db#3841
+added `^5.19.1` on 2026-12-28 and the ignore was removed the same day.
 
 ## Supported versions
 
