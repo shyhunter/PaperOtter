@@ -46,21 +46,20 @@ no telemetry, so the interesting surface is narrower than for a web app:
 ## Standing dependency advisories
 
 `npm audit --omit=dev` runs on every pull request and currently reports nothing.
-The full `npm audit`, dev and test tooling included, reports one advisory as of
-2026-12-28: domutils, below, which npm counts as 11 because it lists every
-package on the path to it. The Security workflow runs it on every PR and on
-main as a warning step: each dev-only advisory shows as an annotation, never as
-a red check, because dev tooling is not shipped. December 2026 brought four
-(glob, minimatch, cross-spawn, ws), each a lockfile-only update within the
-ranges already requested, then vite (#90) and parse5. Where a dev tool pins a vulnerable
-transitive package, the fix is a `package.json` override scoped to that one consumer (glob under
-`@wdio/config`, minimatch under typescript-eslint and readdir-glob, parse5 and
-its two adapters under cheerio), so packages that never had the bug are not
-forced onto a new major. cheerio reaches the test harness only through
-webdriverio's shadow-root `getHTML()`, which no PaperOtter test calls; that
-path renders byte-identical HTML on parse5 7.3.0 and 8.1.1.
-Per project rule P015, a high or critical advisory in a production dependency
-blocks a merge.
+The full `npm audit`, dev and test tooling included, reports nothing as of
+2026-12-28, after the domutils fix below. The Security workflow runs it on every
+PR and on main as a warning step: each dev-only advisory shows as an annotation,
+never as a red check, because dev tooling is not shipped. December 2026 brought
+four (glob, minimatch, cross-spawn, ws), each a lockfile-only update within the
+ranges already requested, then vite (#90) and parse5. Where a dev tool pins a
+vulnerable transitive package, the fix is a `package.json` override scoped to
+that one consumer (glob under `@wdio/config`, minimatch under typescript-eslint
+and readdir-glob, parse5 and its two adapters under cheerio), so packages that
+never had the bug are not forced onto a new major. cheerio reaches the test
+harness only through webdriverio's shadow-root `getHTML()`, which no PaperOtter
+test calls; that path renders byte-identical HTML on parse5 7.3.0 and 8.1.1. Per
+project rule P015, a high or critical advisory in a production dependency blocks
+a merge.
 
 Two Rust advisories are open against `src-tauri/Cargo.lock` and cannot be closed
 by upgrading. Both were dismissed on 2026-09-03 rather than left standing,
@@ -104,29 +103,55 @@ dependency, its next major bump is the moment to look.
 Dismissals are reversible. If either of these becomes reachable or fixable,
 reopen the alert rather than tracking it only here.
 
-**`domutils`, GHSA-qx47-vpjg-465w, medium (npm audit: high).** Left open on
-purpose. `find()` and `findAll()` take quadratic time on deeply nested
-documents. The vulnerable 3.2.2 is dev-only, under webdriverio → cheerio 1.2.0,
-and cheerio, cheerio-select 2.1.0, css-select 5.2.2 and htmlparser2 10.1.0 all
-require `^3`. The fix is in 4.1.0, and an override cannot force it; both tried
-on 2026-12-28:
+**`domutils`, six advisories, all fixed only in 4.1.0.** Published 2026-12-22,
+each a denial of service on deeply nested or very large documents:
 
-- `domutils ^4.1.2` under cheerio clears `npm audit` but breaks every cheerio
-  selector (`adapter.isTag is not a function`): domutils 4 no longer re-exports
-  `isTag`, which css-select 5 and cheerio-select 2.1.0 call on it.
-- Adding `css-select ^7` stops cheerio-select from loading: css-select 7 removed
-  the `_compileToken` export that cheerio-select imports.
+- GHSA-qx47-vpjg-465w, medium (alert #55): `find()` and `findAll()` take
+  quadratic time.
+- GHSA-42h4-gpjh-8xhf, high (#60): `removeSubsets()`, which css-select and
+  cheerio's `.find()` call, uses excessive CPU on many nodes.
+- GHSA-pvqx-4ghw-x6gp, medium (#57): `compareDocumentPosition()` and
+  `uniqueSort()` take quadratic time.
+- GHSA-67qx-9g9r-35qr, high (#56): nested feed items multiply media objects in
+  `getFeed()`.
+- GHSA-5pwf-qwq7-cwxj, medium (#58): `findOne()`, `existsOne()` and
+  `getElementById()` overflow the call stack.
+- GHSA-f3vc-4w2g-4762, medium (#59): text extraction overflows the call stack.
 
-It is also unreachable here: webdriverio imports cheerio only inside shadow-root
-`getHTML()`, which no PaperOtter test calls, and the HTML it would parse is the
-app's own DOM.
+**Fixed on main with a compatibility package, until upstream catches up.**
+domutils is dev-only, under webdriverio → cheerio 1.2.0, and cheerio,
+cheerio-select 2.1.0, css-select 5.2.2 and htmlparser2 10.1.0, the latest, all
+require `^3`. Dependabot's own update ended in `security_update_not_possible`.
+A plain override to 4.x does not work either: domutils 4 dropped the six
+domhandler type guards it used to re-export (`isTag` and the rest), and
+css-select 5 and cheerio-select 2.1.0 still call `DomUtils.isTag`, so every
+cheerio selector throws. Overriding `css-select` to 7 as well stops
+cheerio-select from loading (`_compileToken` was removed).
 
-Unlike the two above, this alert stays open. It will become fixable without a
-code change of ours, and Dependabot security updates, which are on, act only on
-open alerts: once upstream ships, the alert is what opens the fix PR.
+`tools/domutils-compat` re-exports domutils 4.1.2, installed under the npm
+alias `domutils-4`, plus those six guards from domhandler 5. An override under
+`cheerio` installs it in place of domutils. The override refers to a root
+devDependency (`"$domutils"`), because a relative `file:` path inside an
+override resolves from each consumer's own folder and links nowhere. Nothing
+else the chain uses is missing from domutils 4, and every function it calls
+kept its signature. Checked on 2026-12-28:
 
-*Re-check when:* `npm view cheerio-select@latest dependencies` or
-`npm view cheerio@latest dependencies` asks for domutils `^4.1` or later.
+- webdriverio's `getHTML()` cheerio calls give byte-identical output to
+  domutils 3.2.2, through both cheerio's ESM and CJS builds.
+- The advisories' proofs of concept, 3.2.2 → 4.1.2: `findAll()` 112 ms → 3 ms,
+  `compareDocumentPosition()` 9.7 s → 84 ms, `removeSubsets()` over 120 s →
+  2 ms.
+- `npm audit` reports 0; `tsc`, `typecheck:e2e`, lint and the unit tests pass.
+
+domutils 4 is ESM-only, so cheerio's CommonJS build reaches it through
+`require()` of an ES module, which needs Node 20.19+ or 22.12+ (CI runs 22).
+webdriverio itself loads cheerio with `import()`, and only inside shadow-root
+`getHTML()`, which no PaperOtter test calls.
+
+*Remove when:* `npm view cheerio-select@latest dependencies` and
+`npm view cheerio@latest dependencies` ask for domutils `^4.1` or later.
+Then delete `tools/domutils-compat`, the root `domutils` devDependency and the
+`domutils` override under `cheerio`, and run `npm install`.
 
 ## Advisories fixed after 1.0.2
 

@@ -1,0 +1,13 @@
+{
+  "name": "domutils-compat",
+  "version": "1.0.0",
+  "private": true,
+  "description": "domutils 4.1 (fixes GHSA-qx47-vpjg-465w and five more) plus the domhandler type guards that domutils 3 re-exported, which cheerio-select 2.1 and css-select 5 still read from it. Installed in place of domutils under cheerio by the override in the root package.json. Delete once cheerio-select and css-select ship on domutils >= 4.1; see SECURITY.md.",
+  "license": "MIT",
+  "type": "module",
+  "exports": "./index.js",
+  "dependencies": {
+    "domhandler": "^5.0.3",
+    "domutils-4": "npm:domutils@^4.1.2"
+  }
+}
