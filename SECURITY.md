@@ -47,19 +47,19 @@ no telemetry, so the interesting surface is narrower than for a web app:
 
 `npm audit --omit=dev` runs on every pull request and currently reports nothing.
 The full `npm audit`, dev and test tooling included, reports nothing as of
-2026-12-28, after the domutils fix below. The Security workflow runs it on
-every PR and on main as a warning step: each dev-only advisory shows as an
-annotation, never as a red check, because dev tooling is not shipped.
-December 2026 brought four (glob, minimatch, cross-spawn, ws), each a lockfile-only update within the
-ranges already requested, then vite (#90) and parse5. Where a dev tool pins a vulnerable
-transitive package, the fix is a `package.json` override scoped to that one consumer (glob under
-`@wdio/config`, minimatch under typescript-eslint and readdir-glob, parse5 and
-its two adapters under cheerio), so packages that never had the bug are not
-forced onto a new major. cheerio reaches the test harness only through
-webdriverio's shadow-root `getHTML()`, which no PaperOtter test calls; that
-path renders byte-identical HTML on parse5 7.3.0 and 8.1.1.
-Per project rule P015, a high or critical advisory in a production dependency
-blocks a merge.
+2026-12-28, after the domutils fix below. The Security workflow runs it on every
+PR and on main as a warning step: each dev-only advisory shows as an annotation,
+never as a red check, because dev tooling is not shipped. December 2026 brought
+four (glob, minimatch, cross-spawn, ws), each a lockfile-only update within the
+ranges already requested, then vite (#90) and parse5. Where a dev tool pins a
+vulnerable transitive package, the fix is a `package.json` override scoped to
+that one consumer (glob under `@wdio/config`, minimatch under typescript-eslint
+and readdir-glob, parse5 and its two adapters under cheerio), so packages that
+never had the bug are not forced onto a new major. cheerio reaches the test
+harness only through webdriverio's shadow-root `getHTML()`, which no PaperOtter
+test calls; that path renders byte-identical HTML on parse5 7.3.0 and 8.1.1. Per
+project rule P015, a high or critical advisory in a production dependency blocks
+a merge.
 
 Two Rust advisories are open against `src-tauri/Cargo.lock` and cannot be closed
 by upgrading. Both were dismissed on 2026-09-03 rather than left standing,
