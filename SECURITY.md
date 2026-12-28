@@ -61,10 +61,10 @@ test calls; that path renders byte-identical HTML on parse5 7.3.0 and 8.1.1. Per
 project rule P015, a high or critical advisory in a production dependency blocks
 a merge.
 
-Two Rust advisories are open against `src-tauri/Cargo.lock` and cannot be closed
-by upgrading. Both were dismissed on 2026-09-03 rather than left standing,
-because an alert nobody can act on teaches you to stop reading alerts. The
-reasoning is recorded here so it is not reconstructed from scratch a third time.
+One Rust advisory is open against `src-tauri/Cargo.lock` and cannot be closed by
+upgrading. It was dismissed on 2026-09-03 rather than left standing, because an
+alert nobody can act on teaches you to stop reading alerts. The reasoning is
+recorded here so it is not reconstructed from scratch a third time.
 
 **`rand`, GHSA-cq8v-f236-94qc, low.** Dismissed as *not used*. Two vulnerable
 copies are in the lockfile and neither is linked into a shipped binary:
@@ -83,25 +83,8 @@ one copy therefore does not clear the advisory.
 
 *Re-check when:* `selectors` or `kuchikiki` moves to a newer `phf`.
 
-**`glib`, GHSA-wrw7-89jp-8q8g, medium.** Dismissed as *tolerable risk*. Two
-things bound it:
-
-- **Linux only.** `glib` is absent from the macOS and Windows dependency trees
-  entirely, verified per target. It arrives via `atk` and `gtk 0.18.2`, under
-  `muda` and `tauri 2.11.5`, so it exists only in the Linux build.
-- **Not upgradable.** The fix is in `0.20.0`, and cargo refuses it outright:
-  `gtk 0.18.2` requires `glib ^0.18`, and gtk 0.18.2 is pinned by
-  `tauri 2.11.5`. There is no lockfile edit that resolves this.
-
-The unsoundness is in the `Iterator` and `DoubleEndedIterator` impls for
-`glib::VariantStrIter`, which no PaperOtter code calls; reaching it would require
-GTK itself to iterate a malformed variant string array.
-
-*Re-check when:* Tauri moves to the gtk-rs 0.20 stack. Since `tauri` is a direct
-dependency, its next major bump is the moment to look.
-
-Dismissals are reversible. If either of these becomes reachable or fixable,
-reopen the alert rather than tracking it only here.
+Dismissals are reversible. If it becomes reachable or fixable, reopen the alert
+rather than tracking it only here.
 
 **`domutils`, six advisories, all fixed only in 4.1.0.** Published 2026-12-22,
 each a denial of service on deeply nested or very large documents:
@@ -222,6 +205,15 @@ backports the fix and adds `zcheapstr` (MIT, same maintainers, needed by
 zvariant 5.15). RustSec at first listed only `>= 6.9.0` as patched, so the
 ID was briefly in the Security workflow's ignore list; rustsec/advisory-db#3841
 added `^5.19.1` on 2026-12-28 and the ignore was removed the same day.
+
+**`glib`, GHSA-wrw7-89jp-8q8g / RUSTSEC-2024-0429 (1.0.2's Linux builds ship a
+patched 0.18.5).** *Compiled in on Linux only; already fixed in 1.0.2.* The
+unsoundness is in `glib::VariantStrIter`, which no PaperOtter code calls.
+Tauri's GTK3 stack pinned glib 0.18, which never received the upstream fix, so
+1.0.2 carried a vendored 0.18.5 with only that one-line fix applied. Tauri 2.13
+moved to gtk 0.19, and #95 moves main to tauri 2.13.1 and glib 0.22.11, which
+has the fix, then deletes the vendored copy, its `[patch.crates-io]` entry and
+the test that guarded the patch.
 
 ## Supported versions
 
