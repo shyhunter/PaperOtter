@@ -46,9 +46,9 @@ no telemetry, so the interesting surface is narrower than for a web app:
 ## Standing dependency advisories
 
 `npm audit --omit=dev` runs on every pull request and currently reports nothing.
-The full `npm audit`, dev and test tooling included, reports one advisory as of
-2026-12-28: domutils, below, which npm counts as 11 because it lists every
-package on the path to it. The Security workflow runs it on every PR and on
+The full `npm audit`, dev and test tooling included, reports six advisories as
+of 2026-12-28, all in domutils (below); npm lists them as 11 findings, one for
+each package on the path to it. The Security workflow runs it on every PR and on
 main as a warning step: each dev-only advisory shows as an annotation, never as
 a red check, because dev tooling is not shipped. December 2026 brought four
 (glob, minimatch, cross-spawn, ws), each a lockfile-only update within the
@@ -104,12 +104,24 @@ dependency, its next major bump is the moment to look.
 Dismissals are reversible. If either of these becomes reachable or fixable,
 reopen the alert rather than tracking it only here.
 
-**`domutils`, GHSA-qx47-vpjg-465w, medium (npm audit: high).** Left open on
-purpose. `find()` and `findAll()` take quadratic time on deeply nested
-documents. The vulnerable 3.2.2 is dev-only, under webdriverio → cheerio 1.2.0,
-and cheerio, cheerio-select 2.1.0, css-select 5.2.2 and htmlparser2 10.1.0 all
-require `^3`. The fix is in 4.1.0, and an override cannot force it; both tried
-on 2026-12-28:
+**`domutils`, six advisories, all fixed only in 4.1.0.** Published 2026-12-22,
+each a denial of service on deeply nested or very large documents:
+
+- GHSA-qx47-vpjg-465w, medium (alert #55): `find()` and `findAll()` take
+  quadratic time.
+- GHSA-42h4-gpjh-8xhf, high (#60): `removeSubsets()`, which css-select and
+  cheerio's `.find()` call, uses excessive CPU on many nodes.
+- GHSA-pvqx-4ghw-x6gp, medium (#57): `compareDocumentPosition()` and
+  `uniqueSort()` take quadratic time.
+- GHSA-67qx-9g9r-35qr, high (#56): nested feed items multiply media objects in
+  `getFeed()`.
+- GHSA-5pwf-qwq7-cwxj, medium (#58): `findOne()`, `existsOne()` and
+  `getElementById()` overflow the call stack.
+- GHSA-f3vc-4w2g-4762, medium (#59): text extraction overflows the call stack.
+
+The vulnerable 3.2.2 is dev-only, under webdriverio → cheerio 1.2.0, and
+cheerio, cheerio-select 2.1.0, css-select 5.2.2 and htmlparser2 10.1.0 all
+require `^3`. An override cannot force 4.x; both tried on 2026-12-28:
 
 - `domutils ^4.1.2` under cheerio clears `npm audit` but breaks every cheerio
   selector (`adapter.isTag is not a function`): domutils 4 no longer re-exports
@@ -117,13 +129,17 @@ on 2026-12-28:
 - Adding `css-select ^7` stops cheerio-select from loading: css-select 7 removed
   the `_compileToken` export that cheerio-select imports.
 
-It is also unreachable here: webdriverio imports cheerio only inside shadow-root
+None is reachable here: webdriverio imports cheerio only inside shadow-root
 `getHTML()`, which no PaperOtter test calls, and the HTML it would parse is the
 app's own DOM.
 
-Unlike the two above, this alert stays open. It will become fixable without a
-code change of ours, and Dependabot security updates, which are on, act only on
-open alerts: once upstream ships, the alert is what opens the fix PR.
+GitHub's rule for low-impact issues in development dependencies auto-dismissed
+#56, #58 and #59. Unlike the two Rust advisories above, #55, #57 and #60 stay
+open on purpose: they will become fixable without a code change of ours, and
+Dependabot security updates, which are on, act only on open alerts, so once
+upstream ships, the open alerts are what open the fix PR. Dependabot's own
+attempt on 2026-12-28 ended in `security_update_not_possible`, with 3.2.2 as
+the latest resolvable version.
 
 *Re-check when:* `npm view cheerio-select@latest dependencies` or
 `npm view cheerio@latest dependencies` asks for domutils `^4.1` or later.
