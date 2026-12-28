@@ -46,9 +46,8 @@ no telemetry, so the interesting surface is narrower than for a web app:
 ## Standing dependency advisories
 
 `npm audit --omit=dev` runs on every pull request and currently reports nothing.
-The full `npm audit`, dev and test tooling included, reports six advisories as
-of 2026-12-28, all in domutils (below); npm lists them as 11 findings, one for
-each package on the path to it. The Security workflow runs it on every PR and on
+The full `npm audit`, dev and test tooling included, reports nothing as of
+2026-12-28, after the domutils fix below. The Security workflow runs it on every PR and on
 main as a warning step: each dev-only advisory shows as an annotation, never as
 a red check, because dev tooling is not shipped. December 2026 brought four
 (glob, minimatch, cross-spawn, ws), each a lockfile-only update within the
@@ -119,30 +118,39 @@ each a denial of service on deeply nested or very large documents:
   `getElementById()` overflow the call stack.
 - GHSA-f3vc-4w2g-4762, medium (#59): text extraction overflows the call stack.
 
-The vulnerable 3.2.2 is dev-only, under webdriverio → cheerio 1.2.0, and
-cheerio, cheerio-select 2.1.0, css-select 5.2.2 and htmlparser2 10.1.0 all
-require `^3`. An override cannot force 4.x; both tried on 2026-12-28:
+**Fixed on main with a compatibility package, until upstream catches up.**
+domutils is dev-only, under webdriverio → cheerio 1.2.0, and cheerio,
+cheerio-select 2.1.0, css-select 5.2.2 and htmlparser2 10.1.0, the latest, all
+require `^3`. Dependabot's own update ended in `security_update_not_possible`.
+A plain override to 4.x does not work either: domutils 4 dropped the six
+domhandler type guards it used to re-export (`isTag` and the rest), and
+css-select 5 and cheerio-select 2.1.0 still call `DomUtils.isTag`, so every
+cheerio selector throws. Overriding `css-select` to 7 as well stops
+cheerio-select from loading (`_compileToken` was removed).
 
-- `domutils ^4.1.2` under cheerio clears `npm audit` but breaks every cheerio
-  selector (`adapter.isTag is not a function`): domutils 4 no longer re-exports
-  `isTag`, which css-select 5 and cheerio-select 2.1.0 call on it.
-- Adding `css-select ^7` stops cheerio-select from loading: css-select 7 removed
-  the `_compileToken` export that cheerio-select imports.
+`tools/domutils-compat` re-exports domutils 4.1.2, installed under the npm
+alias `domutils-4`, plus those six guards from domhandler 5. An override under
+`cheerio` installs it in place of domutils. The override refers to a root
+devDependency (`"$domutils"`), because a relative `file:` path inside an
+override resolves from each consumer's own folder and links nowhere. Nothing
+else the chain uses is missing from domutils 4, and every function it calls
+kept its signature. Checked on 2026-12-28:
 
-None is reachable here: webdriverio imports cheerio only inside shadow-root
-`getHTML()`, which no PaperOtter test calls, and the HTML it would parse is the
-app's own DOM.
+- webdriverio's `getHTML()` cheerio calls give byte-identical output to
+  domutils 3.2.2, through both cheerio's ESM and CJS builds.
+- The advisories' proofs of concept, 3.2.2 → 4.1.2: `findAll()` 112 ms → 3 ms,
+  `compareDocumentPosition()` 9.7 s → 84 ms, `removeSubsets()` over 120 s → 2 ms.
+- `npm audit` reports 0; `tsc`, `typecheck:e2e`, lint and the unit tests pass.
 
-GitHub's rule for low-impact issues in development dependencies auto-dismissed
-#56, #58 and #59. Unlike the two Rust advisories above, #55, #57 and #60 stay
-open on purpose: they will become fixable without a code change of ours, and
-Dependabot security updates, which are on, act only on open alerts, so once
-upstream ships, the open alerts are what open the fix PR. Dependabot's own
-attempt on 2026-12-28 ended in `security_update_not_possible`, with 3.2.2 as
-the latest resolvable version.
+domutils 4 is ESM-only, so cheerio's CommonJS build reaches it through
+`require()` of an ES module, which needs Node 20.19+ or 22.12+ (CI runs 22).
+webdriverio itself loads cheerio with `import()`, and only inside shadow-root
+`getHTML()`, which no PaperOtter test calls.
 
-*Re-check when:* `npm view cheerio-select@latest dependencies` or
-`npm view cheerio@latest dependencies` asks for domutils `^4.1` or later.
+*Remove when:* `npm view cheerio-select@latest dependencies` and
+`npm view cheerio@latest dependencies` ask for domutils `^4.1` or later.
+Then delete `tools/domutils-compat`, the root `domutils` devDependency and the
+`domutils` override under `cheerio`, and run `npm install`.
 
 ## Advisories fixed after 1.0.2
 
