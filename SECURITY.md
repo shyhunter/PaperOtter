@@ -186,6 +186,18 @@ in; none is a reason for an early release.* #90 moved main to 1.0.157.
 *Re-check when:* a command starts taking `RawValue` or a bool-keyed map, or the
 CSP widens.
 
+**`zbus`, RUSTSEC-2026-0724 (1.0.2's Linux builds ship 5.13.2).** *Compiled in
+on Linux only; not a reason for an early release.* A message with an unknown
+header field or flag makes zbus stop reading its D-Bus connection. The only user
+is `tauri-plugin-opener`'s `revealItemInDir` (About dialog), which opens a
+short-lived session-bus connection to the file manager. Reaching it takes a
+process already on the user's session bus, and the effect is that "show in
+folder" fails: out of scope twice over. #92 moved main to 5.19.1, which
+backports the fix and adds `zcheapstr` (MIT, same maintainers, needed by
+zvariant 5.15). Until rustsec/advisory-db#3841 lists 5.19.1 as patched,
+`cargo audit` still flags it; re-run the Security workflow once that lands.
+Nothing is added to its ignore list.
+
 ## Supported versions
 
 Only the most recent release. PaperOtter is pre-1.0 in practice; older betas do
