@@ -47,9 +47,9 @@ no telemetry, so the interesting surface is narrower than for a web app:
 
 `npm audit --omit=dev` runs on every pull request and currently reports nothing.
 The full `npm audit`, dev and test tooling included, reports nothing as of
-2026-12-28, after the domutils fix below. The Security workflow runs it on every PR and on
-main as a warning step: each dev-only advisory shows as an annotation, never as
-a red check, because dev tooling is not shipped. December 2026 brought four
+2026-12-28, after the domutils fix below. The Security workflow runs it on
+every PR and on main as a warning step: each dev-only advisory shows as an
+annotation, never as a red check, because dev tooling is not shipped. December 2026 brought four
 (glob, minimatch, cross-spawn, ws), each a lockfile-only update within the
 ranges already requested, then vite (#90) and parse5. Where a dev tool pins a vulnerable
 transitive package, the fix is a `package.json` override scoped to that one consumer (glob under
@@ -139,7 +139,8 @@ kept its signature. Checked on 2026-12-28:
 - webdriverio's `getHTML()` cheerio calls give byte-identical output to
   domutils 3.2.2, through both cheerio's ESM and CJS builds.
 - The advisories' proofs of concept, 3.2.2 → 4.1.2: `findAll()` 112 ms → 3 ms,
-  `compareDocumentPosition()` 9.7 s → 84 ms, `removeSubsets()` over 120 s → 2 ms.
+  `compareDocumentPosition()` 9.7 s → 84 ms, `removeSubsets()` over 120 s →
+  2 ms.
 - `npm audit` reports 0; `tsc`, `typecheck:e2e`, lint and the unit tests pass.
 
 domutils 4 is ESM-only, so cheerio's CommonJS build reaches it through
